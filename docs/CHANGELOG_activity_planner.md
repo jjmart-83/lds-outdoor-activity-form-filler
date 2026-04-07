@@ -2,6 +2,43 @@
 
 ---
 
+## 2026-04-06 — macOS Preview checkbox rendering fix
+
+**What changed:**
+
+After generating the first live PDFs, discovered that checkboxes appeared blank in
+macOS Preview despite appearing correctly in VSCode's PDF viewer. Root cause:
+macOS Preview requires the parent field's `/V` value to be set for checkboxes to
+render as checked; `/AS` alone is insufficient.
+
+Solution:
+1. `_fix_checkbox_group()` now sets both the widget kid's `/AS` (appearance state) 
+   AND the parent field's `/V` (value) to the on-state key (e.g. `"/Yes"`, `"/Budget"`).
+2. Build checkbox_groups mapping in `main()` for all yes/no fields plus Source of funds.
+3. Call `fill_pdf_acroform()` with the checkbox_groups dict so `_fix_checkbox_group()` 
+   is invoked after the standard `update_page_form_field_values()`.
+
+Removed the `flatten` parameter attempt — flattening regenerates appearance streams
+and causes font ghosting (double text, offset). Keeping `auto_regenerate=False` 
+preserves the original form's font quality.
+
+**Why:**
+Different PDF viewers have different rendering requirements. VSCode respects `/AS`; 
+macOS Preview requires `/V`. By setting both, the checkboxes now render correctly 
+across viewers.
+
+**Dead ends:**
+- `flatten=True` — regenerates appearance streams to bake field values into the PDF.
+  Side effect: pypdf regenerates the appearance stream for *all* fields using its own
+  font substitution, creating a ghost/double-text effect. Abandoned.
+- `auto_regenerate=True` — also causes font ghosting for the same reason. Keep False.
+
+**Side effects:**
+- `_fix_checkbox_group()` now expects parent `/V` to be mutable (it is).
+- checkbox_groups parameter to `fill_pdf_acroform()` is now actively used in `main()`.
+
+---
+
 ## 2026-04-06 — Field mapping corrections, checkbox fixes, defaults expansion
 
 **What changed:**

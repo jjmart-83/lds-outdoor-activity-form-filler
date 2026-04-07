@@ -177,11 +177,11 @@ insurance, Company licensed):
 - Only one source can be selected at a time (radio group behavior in the PDF)
 - Priority order when multiple are True: Budget > Fund-raiser > Other
 
-**`_fix_checkbox_group(writer, field_name, on_states)`** — a helper that directly
-sets each kid widget's `/AS` by walking page annotations. Not currently used (pypdf
-handles the above groups natively), but retained for any future form with truly
-independent multi-select checkboxes. `fill_pdf_acroform()` accepts an optional
-`checkbox_groups` parameter to invoke it.
+**`_fix_checkbox_group(writer, field_name, on_states)`** — sets both the widget kid's
+`/AS` (appearance state) AND the parent field's `/V` (value) to the on-state. This is
+necessary for macOS Preview, which requires parent `/V` to be set for checkboxes to
+render as checked. Called from `fill_pdf_acroform()` when `checkbox_groups` is passed
+(which it always is for the Event and Activity Plan).
 
 ### Fallback — Text Summary (`generate_text_summary`)
 
@@ -217,10 +217,10 @@ reprints or corrections).
   pypdf's font list. Output text is readable but won't match the form's original typeface.
 - **"No fields to update on this page"** warnings from pypdf on page 2 of each PDF are
   expected — page 2 is guidelines/conduct text with no fillable fields.
-- **PDF viewer checkbox rendering** — PDF viewers determine checkbox state from the
-  field's `/V` value, not `/AS` alone. Setting `/AS` directly without also setting
-  parent `/V` via `update_page_form_field_values` will appear to work in memory but
-  produce blank checkboxes in the written file.
+- **PDF viewer checkbox rendering** — Different viewers have different requirements.
+  VSCode respects `/AS` (appearance state); macOS Preview requires parent field `/V`
+  (value) to be set for checkboxes to render. The script sets both to ensure
+  compatibility across viewers.
 - **Python 3.9+** — `from __future__ import annotations` is required for `dict | None`
   syntax on Python 3.9. Without it, the script raises `TypeError` at import time.
 
@@ -230,10 +230,10 @@ reprints or corrections).
   drawing text at hardcoded (x, y) positions. Rejected for initial version because
   accurate coordinates require visual iteration with a running script. Text summary
   is a sufficient fallback.
-- **Direct `/AS` manipulation only** — `_fix_checkbox_group` sets each widget's `/AS`
-  directly. Appeared to work in memory (debug re-fetch confirmed the change) but
-  checkboxes remained blank in the written PDF because viewers use `/V` not `/AS`.
-  Correct fix: include the field in the standard `update_page_form_field_values` call.
+- **`auto_regenerate=True` and `flatten=True`** — both regenerate appearance streams
+  for form fields. This causes pypdf to substitute fonts using its own logic, creating
+  a ghost/double-text rendering where the new text overlays the original. Rejected in
+  favor of `auto_regenerate=False` and setting parent `/V` directly.
 
 ## Open Issues / To-Do
 
@@ -242,3 +242,6 @@ reprints or corrections).
 - `event_description_short` is currently written manually per activity; consider
   auto-truncating from `event_description` at the 100-char limit if no short version
   is provided
+- Font blurriness in macOS Preview is due to pypdf's Helvetica fallback when the
+  original LDS font (`ZoramldsLat`) is not available. This is acceptable for local
+  use (text is readable); could be revisited if font quality becomes important

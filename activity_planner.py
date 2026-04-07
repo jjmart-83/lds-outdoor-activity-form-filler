@@ -342,13 +342,8 @@ def inspect_pdf_fields(pdf_path: Path):
 
 def _fix_checkbox_group(writer, field_name: str, on_states: set):
     """
-    Directly set /AS on widget kids within a grouped checkbox field.
-
-    update_page_form_field_values only sets the parent /V; it does not
-    propagate down to individual kid /AS fields for checkbox groups.
-    This function walks every page annotation, finds kids whose parent /T
-    matches field_name, and sets each kid's /AS to its on-state (if that
-    state is in on_states) or /Off.
+    Mark checkbox/radio button kids as checked by setting their /AS appearance state
+    AND ensuring the parent /V value matches, which macOS Preview requires.
 
     on_states: set of AP /N key strings that should be checked,
                e.g. {'/Budget', '/fundRaiser'}
@@ -364,8 +359,11 @@ def _fix_checkbox_group(writer, field_name: str, on_states: set):
             parent_ref = annot_obj.get("/Parent")
             if not parent_ref:
                 continue
-            if parent_ref.get_object().get("/T") != field_name:
+            parent_obj = parent_ref.get_object()
+            if parent_obj.get("/T") != field_name:
                 continue
+
+            # Get the on-state from this kid's appearance stream
             ap = annot_obj.get("/AP")
             if not ap:
                 continue
@@ -375,8 +373,14 @@ def _fix_checkbox_group(writer, field_name: str, on_states: set):
             on_key = next((k for k in n.keys() if k != "/Off"), None)
             if not on_key:
                 continue
-            new_state = NameObject(on_key if on_key in on_states else "/Off")
-            annot_obj[NameObject("/AS")] = new_state
+
+            # If this kid's on-state is in on_states, mark it as checked
+            if on_key in on_states:
+                annot_obj[NameObject("/AS")] = NameObject(on_key)
+                # Also set parent /V so viewers like macOS Preview recognize it
+                parent_obj[NameObject("/V")] = NameObject(on_key)
+            else:
+                annot_obj[NameObject("/AS")] = NameObject("/Off")
 
 
 def fill_pdf_acroform(
@@ -403,11 +407,15 @@ def fill_pdf_acroform(
     writer.append(reader)
 
     for page in writer.pages:
+        # auto_regenerate=False: do not regenerate appearance streams.
+        # This avoids font substitution artifacts (double-text, blurriness).
+        # Rely on the original form's appearance stream and just update field values.
         writer.update_page_form_field_values(page, field_values, auto_regenerate=False)
 
     if checkbox_groups:
         for field_name, on_states in checkbox_groups.items():
-            _fix_checkbox_group(writer, field_name, on_states)
+            if on_states:  # only call if there are states to set
+                _fix_checkbox_group(writer, field_name, on_states)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "wb") as fh:
@@ -709,7 +717,20 @@ def main():
             ep_out = OUTPUT_DIR / f"{slug}_event_plan.pdf"
             mr_out = OUTPUT_DIR / f"{slug}_medical_release.pdf"
 
-            ok1 = fill_pdf_acroform(EVENT_PLAN_PDF,   ep_out, map_event_plan_fields(data))
+            # For event plan, also ensure checkbox fields have parent /V set for macOS Preview
+            checkbox_groups = {
+                "Vehicle sound": {"/Yes"} if data.get("vehicles_ok") else {"/Off"},
+                "Driver license": {"/Yes"} if data.get("drivers_licensed") else {"/Off"},
+                "Driver responsible": {"/Yes"} if data.get("drivers_responsible") else {"/Off"},
+                "Driver insurance": {"/Yes"} if data.get("drivers_insured") else {"/Off"},
+                "Company licensed": {"/Yes"} if data.get("bus_licensed") else {"/Off"},
+                "Source of funds": (
+                    {"/Budget"} if data.get("fund_budget") else
+                    {"/fundRaiser"} if data.get("fund_fundraiser") else
+                    {"/Other"} if data.get("fund_other") else set()
+                ),
+            }
+            ok1 = fill_pdf_acroform(EVENT_PLAN_PDF, ep_out, map_event_plan_fields(data), checkbox_groups)
             ok2 = fill_pdf_acroform(MEDICAL_FORM_PDF, mr_out, map_medical_form_fields(data))
 
             if ok1:
