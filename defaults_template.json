@@ -1,0 +1,26 @@
+{
+  "_note": "Copy this file to my_defaults.json and fill in your values. my_defaults.json is gitignored so your personal info stays local.",
+
+  "ward":         "Your Ward or Branch Name",
+  "stake":        "Your Stake Name",
+  "leader_name":  "Bro. / Sis. LastName",
+  "leader_phone": "000-000-0000",
+  "leader_email": "your.email@example.com",
+
+  "quorum_drivers": {
+    "Deacons":  "Name of default Deacons driver",
+    "Teachers": "Name of default Teachers driver",
+    "Priests":  "Name of default Priests driver"
+  },
+
+  "use_private_vehicles":  true,
+  "vehicles_ok":           true,
+  "drivers_licensed":      true,
+  "drivers_responsible":   true,
+  "drivers_insured":       true,
+  "use_commercial":        false,
+
+  "other_supervisors": "Name1, Name2",
+
+  "travel_from": "Your usual departure location (e.g. church building name)"
+}

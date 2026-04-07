@@ -1,0 +1,13 @@
+# Personal defaults — contains private contact info
+my_defaults.json
+
+# Generated output — filled PDFs, sessions, text summaries
+output/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
